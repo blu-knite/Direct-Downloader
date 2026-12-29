@@ -1,0 +1,9 @@
+{
+  "name": "direct-downloader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "@pterodactyl/sdk": "file:../.panel/packages/sdk" },
+  "devDependencies": { "vite": "^6.0.0" }
+}

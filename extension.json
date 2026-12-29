@@ -1,0 +1,15 @@
+{
+  "id": "direct-downloader",
+  "name": "Direct Downloader",
+  "version": "1.0.0",
+  "requires": {
+    "panel": "^2.0.0-dev",
+    "sdk": "^2.0"
+  },
+  "description": "Pull remote files directly into a server using the native Pterodactyl file manager.",
+  "author": "Direct Downloader contributors",
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native"
+  }
+}
