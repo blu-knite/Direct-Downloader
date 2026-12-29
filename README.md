@@ -17,6 +17,8 @@ Requests use `use_header`, so the saved filename comes from the server's `Conten
 
 **Wait for each download to finish** is off by default. When on, the request waits for Wings, so the history shows **Downloaded** or **Failed** with Wings' message. The Panel gives Wings only about 15 seconds by default (`GUZZLE_TIMEOUT`), so larger files can time out even though Wings keeps downloading. Use it for small files. With it off, the status is **Accepted**: the request was queued, and failures that happen later appear only in the Wings logs. Wings doesn't report byte-level progress, so no percentages are shown.
 
+Wings does not follow HTTP redirects, which is why some links, such as GameBanana's `/dl/` links, failed with an error. Before each request, the browser follows the redirect chain and sends Wings the final file address; the history shows the resolved URL. If the browser can't read the redirects (for example, because the host doesn't allow cross-origin requests), the original link is sent and the history notes that. In that case, paste the final file URL directly.
+
 Error messages come from the Panel's response, including its request ID for server errors.
 
 History is stored in the current browser's `localStorage`; it is not synchronized between browsers or users. A successful retry means the request succeeded again, not that the file is verified on disk.

@@ -96,6 +96,27 @@ function Toolbar({ data }) {
   });
   const openModal = () => { setOpen(true); setTab('download'); };
 
+  // Wings does not follow redirects, so the browser follows the chain first and Wings gets the final address.
+  const dispatch = async (job) => {
+    let url = job.url;
+    let note = null;
+    try {
+      const response = await fetch(job.url, { method: 'GET', redirect: 'follow', credentials: 'omit', cache: 'no-store' });
+      try { await response.body?.cancel(); } catch { /* headers are all we need */ }
+      if (response.redirected && response.url && response.url !== job.url) {
+        const resolved = validUrl(response.url);
+        if (!resolved) throw new Error('The link redirects to an address that is not allowed. Only HTTP/HTTPS addresses without credentials can be used.');
+        url = resolved;
+        note = `Redirect resolved to ${resolved}`;
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('The link redirects')) throw error;
+      note = 'Could not check redirects in this browser, so the link was sent as given.';
+    }
+    await send({ ...job, url });
+    return { url, note };
+  };
+
   const submit = useExtensionAction('pull remote files', async () => {
     if (!canPull) return toast.error('You need file.create and file.update permissions to pull files.');
     if (!lines.length) return toast.error('Paste at least one HTTP or HTTPS URL.');
@@ -115,8 +136,9 @@ function Toolbar({ data }) {
     let next = [...jobs, ...history].slice(0, LIMIT); persist(next);
     for (const job of jobs) {
       try {
-        await send(job);
-        next = next.map(x => x.id === job.id ? { ...x, state: job.foreground ? 'completed' : 'submitted', message: job.foreground ? 'Downloaded by Wings' : 'Accepted by Wings' } : x);
+        const sent = await dispatch(job);
+        const base = job.foreground ? 'Downloaded by Wings' : 'Accepted by Wings';
+        next = next.map(x => x.id === job.id ? { ...x, url: sent.url, state: job.foreground ? 'completed' : 'submitted', message: [base, sent.note].filter(Boolean).join(' · ') } : x);
       } catch (error) {
         next = next.map(x => x.id === job.id ? { ...x, state: 'failed', message: httpErrorToHuman(error) } : x);
       }
@@ -136,9 +158,10 @@ function Toolbar({ data }) {
   const retry = useExtensionAction('retry failed download', async (item) => {
     if (!canPull) return toast.error('You need file.create and file.update permissions to pull files.');
     try {
-      await send(item);
+      const sent = await dispatch(item);
       const completed = item.foreground === true;
-      persist(history.map(x => x.id === item.id ? { ...x, state: completed ? 'completed' : 'submitted', createdAt: new Date().toISOString(), message: completed ? 'Retry downloaded by Wings' : 'Retry accepted by Wings' } : x));
+      const base = completed ? 'Retry downloaded by Wings' : 'Retry accepted by Wings';
+      persist(history.map(x => x.id === item.id ? { ...x, url: sent.url, state: completed ? 'completed' : 'submitted', createdAt: new Date().toISOString(), message: [base, sent.note].filter(Boolean).join(' · ') } : x));
       toast.success(completed ? 'Downloaded by Wings.' : 'Retry accepted by Wings.'); await data.refresh();
     } catch (error) {
       const message = httpErrorToHuman(error);
