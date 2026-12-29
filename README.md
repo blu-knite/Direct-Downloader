@@ -17,7 +17,11 @@ Requests use `use_header`, so the saved filename comes from the server's `Conten
 
 **Wait for each download to finish** is off by default. When on, the request waits for Wings, so the history shows **Downloaded** or **Failed** with Wings' message. The Panel gives Wings only about 15 seconds by default (`GUZZLE_TIMEOUT`), so larger files can time out even though Wings keeps downloading. Use it for small files. With it off, the status is **Accepted**: the request was queued, and failures that happen later appear only in the Wings logs. Wings doesn't report byte-level progress, so no percentages are shown.
 
-Wings does not follow HTTP redirects, which is why some links, such as GameBanana's `/dl/` links, failed with an error. Before each request, the browser follows the redirect chain and sends Wings the final file address; the history shows the resolved URL. If the browser can't read the redirects (for example, because the host doesn't allow cross-origin requests), the original link is sent and the history notes that. In that case, paste the final file URL directly.
+Wings does not follow HTTP redirects, so many links fail even when `wget` or a browser downloads them. Before each request, the extension asks the Panel to follow the redirect chain (`POST /api/client/servers/{server}/extensions/direct-downloader/resolve`) and sends Wings the final address. The history shows the resolved URL.
+
+The Panel checks every address before requesting it: only HTTP and HTTPS, no credentials, and only public IP addresses. Each request is pinned to the checked IP. The response must report a Content-Length, because Wings requires one. Redirects are capped at 10. The resolver needs `file.create` and `file.update`, like the native pull. If the resolver route is missing (for example, on a Panel where the PHP side isn't installed), the link is sent as given.
+
+Because the Panel makes these requests itself, it must be able to reach the link's host. Internal addresses are refused by the resolver, even if Wings' remote-download allowlist would allow them.
 
 Error messages come from the Panel's response, including its request ID for server errors.
 

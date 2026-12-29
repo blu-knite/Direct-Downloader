@@ -96,22 +96,21 @@ function Toolbar({ data }) {
   });
   const openModal = () => { setOpen(true); setTab('download'); };
 
-  // Wings does not follow redirects, so the browser follows the chain first and Wings gets the final address.
+  // Wings does not follow redirects, so the Panel follows them first and Wings gets the final address.
+  // If this Panel doesn't have the resolver route, the link is sent as given.
   const dispatch = async (job) => {
     let url = job.url;
     let note = null;
     try {
-      const response = await fetch(job.url, { method: 'GET', redirect: 'follow', credentials: 'omit', cache: 'no-store' });
-      try { await response.body?.cancel(); } catch { /* headers are all we need */ }
-      if (response.redirected && response.url && response.url !== job.url) {
-        const resolved = validUrl(response.url);
-        if (!resolved) throw new Error('The link redirects to an address that is not allowed. Only HTTP/HTTPS addresses without credentials can be used.');
-        url = resolved;
-        note = `Redirect resolved to ${resolved}`;
-      }
+      const { data } = await http.post(`/api/client/servers/${encodeURIComponent(serverId)}/extensions/direct-downloader/resolve`, { url: job.url });
+      url = data.url;
+      if (url !== job.url) note = `Redirect resolved to ${url}`;
     } catch (error) {
-      if (error instanceof Error && error.message.startsWith('The link redirects')) throw error;
-      note = 'Could not check redirects in this browser, so the link was sent as given.';
+      if (error?.response?.status === 404) {
+        note = 'Redirect check is unavailable on this Panel, so the link was sent as given.';
+      } else {
+        throw new Error(httpErrorToHuman(error));
+      }
     }
     await send({ ...job, url });
     return { url, note };
