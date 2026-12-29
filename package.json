@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "vite build" },
-  "dependencies": { "@pterodactyl/sdk": "file:../.panel/packages/sdk" },
-  "devDependencies": { "vite": "^6.0.0" }
+  "scripts": {
+    "typecheck": "node --check src/client/index.js",
+    "test": "node --test tests/*.test.mjs",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@pterodactyl/sdk": "file:.panel/packages/sdk"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
 }
