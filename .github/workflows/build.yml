@@ -1,0 +1,81 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # package.json points @pterodactyl/sdk at ../.panel/packages/sdk, which does
+      # not exist on CI runners. The SDK is marked external in vite.config.mjs, so the
+      # bundle never imports it. We install only Vite, outside the project, and link it.
+      - name: Install Vite
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          npm install --prefix "$RUNNER_TEMP/tools" vite@^6
+          mkdir -p node_modules
+          ln -sfn "$RUNNER_TEMP/tools/node_modules/vite" node_modules/vite
+
+      - name: Build bundle
+        run: node "$RUNNER_TEMP/tools/node_modules/vite/bin/vite.js" build
+
+      - name: Verify bundle
+        run: |
+          node --check dist/client.js
+          # Only the modules the Panel provides at runtime may be imported.
+          unexpected=$(grep -oE "from \"[^\"]+\"" dist/client.js | grep -vE "from \"(react|react-dom|@pterodactyl/sdk|@tanstack/react-query)\"" || true)
+          if [ -n "$unexpected" ]; then
+            echo "Unexpected imports in bundle:"; echo "$unexpected"; exit 1
+          fi
+          if grep -qi "openpull" dist/client.js; then
+            # The only permitted occurrence is the legacy storage prefix used for migration.
+            count=$(grep -oi "openpull" dist/client.js | wc -l)
+            if [ "$count" -ne 1 ]; then echo "Unexpected legacy name occurrences: $count"; exit 1; fi
+          fi
+
+      - name: Package extension
+        run: |
+          VERSION=$(node -p "require('./extension.json').version")
+          mkdir -p "$RUNNER_TEMP/pkg/direct-downloader"
+          cp -r extension.json dist "$RUNNER_TEMP/pkg/direct-downloader/"
+          (cd "$RUNNER_TEMP/pkg" && zip -qr "$GITHUB_WORKSPACE/direct-downloader-$VERSION.zip" direct-downloader)
+          echo "PACKAGE=direct-downloader-$VERSION.zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: direct-downloader
+          path: ${{ env.PACKAGE }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: direct-downloader
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" direct-downloader-*.zip \
+            --title "Direct Downloader $GITHUB_REF_NAME" \
+            --generate-notes || gh release upload "$GITHUB_REF_NAME" direct-downloader-*.zip --clobber
