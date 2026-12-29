@@ -1,6 +1,6 @@
 import { createElement as h, Fragment, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { definePterodactylExtension, http, toast, useExtensionAction, useServerPermission } from '@pterodactyl/sdk';
+import { definePterodactylExtension, http, httpErrorToHuman, toast, useExtensionAction, useServerPermission } from '@pterodactyl/sdk';
 
 const LIMIT = 100;
 const STORAGE_PREFIX = 'direct-downloader:v1:';
@@ -79,7 +79,7 @@ function Toolbar({ data }) {
   const [tab, setTab] = useState('download');
   const [urls, setUrls] = useState('');
   const [filename, setFilename] = useState('');
-  const [waitForFinish, setWaitForFinish] = useState(true);
+  const [waitForFinish, setWaitForFinish] = useState(false);
   const [history, setHistory] = useState(() => loadHistory(serverId));
   const [busy, setBusy] = useState(false);
   const [placement, setPlacement] = useState('pending'); // 'pending' | 'toolbar' | 'inline'
@@ -118,7 +118,7 @@ function Toolbar({ data }) {
         await send(job);
         next = next.map(x => x.id === job.id ? { ...x, state: job.foreground ? 'completed' : 'submitted', message: job.foreground ? 'Downloaded by Wings' : 'Accepted by Wings' } : x);
       } catch (error) {
-        next = next.map(x => x.id === job.id ? { ...x, state: 'failed', message: error?.message || 'Request failed' } : x);
+        next = next.map(x => x.id === job.id ? { ...x, state: 'failed', message: httpErrorToHuman(error) } : x);
       }
       persist(next);
     }
@@ -141,7 +141,7 @@ function Toolbar({ data }) {
       persist(history.map(x => x.id === item.id ? { ...x, state: completed ? 'completed' : 'submitted', createdAt: new Date().toISOString(), message: completed ? 'Retry downloaded by Wings' : 'Retry accepted by Wings' } : x));
       toast.success(completed ? 'Downloaded by Wings.' : 'Retry accepted by Wings.'); await data.refresh();
     } catch (error) {
-      const message = error?.message || 'Request failed';
+      const message = httpErrorToHuman(error);
       persist(history.map(x => x.id === item.id ? { ...x, message } : x)); toast.error(message);
     }
   });
@@ -179,7 +179,7 @@ function Toolbar({ data }) {
         lines.length === 1 ? field('Custom filename (optional)', h('input', { value: filename, onChange: e => setFilename(e.target.value), placeholder: 'Use the filename the server sends', style: inputStyle })) : null,
         h('label', { style: { display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.4 } },
           h('input', { type: 'checkbox', checked: waitForFinish, onChange: e => setWaitForFinish(e.target.checked), style: { marginTop: 3 } }),
-          h('span', null, 'Wait for each download to finish', h('div', { style: muted }, 'Shows the real result. Very large files can take a while; turn this off to queue them in the background.'))),
+          h('span', null, 'Wait for each download to finish', h('div', { style: muted }, 'Shows the real result, but the Panel gives Wings about 15 seconds, so use it for small files. Turn it off to queue larger downloads in the background.'))),
         h('div', { style: muted }, `${lines.length} URL${lines.length === 1 ? '' : 's'} · Destination: ${directory}`),
         h('div', { style: { padding: 10, borderRadius: 6, background: 'rgba(234,179,8,.09)', border: '1px solid rgba(234,179,8,.25)', fontSize: 12, lineHeight: 1.5 } }, 'Security: only submit URLs from sources you trust. Wings fetches the URL from the node; do not use private/internal network addresses or untrusted redirects.'),
         h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8 } }, h('button', { type: 'button', style: buttonStyle, onClick: close, disabled: busy }, 'Cancel'), h('button', { type: 'button', style: { ...buttonStyle, background: 'var(--color-primary, #2563eb)', borderColor: 'var(--color-primary, #2563eb)', color: '#fff', opacity: busy ? .65 : 1 }, onClick: submit, disabled: busy || !canPull || !lines.length }, busy ? 'Downloading…' : `Download ${lines.length || ''}`)),
