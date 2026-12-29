@@ -56,6 +56,39 @@ function findNewFileControl() {
   return outer;
 }
 
+// Download arrow (same 24px outline style as the Panel's icons).
+const DOWNLOAD_ICON_PATHS = [
+  { tag: 'path', d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' },
+  { tag: 'polyline', points: '7 10 12 15 17 10' },
+  { tag: 'line', x1: '12', y1: '15', x2: '12', y2: '3' },
+];
+
+function replaceIconWithDownload(button) {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const icon = button.querySelector('svg');
+  const svg = icon || document.createElementNS(SVG_NS, 'svg');
+  if (icon) {
+    while (icon.firstChild) icon.removeChild(icon.firstChild);
+  } else {
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+  }
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'lucide lucide-download');
+  for (const spec of DOWNLOAD_ICON_PATHS) {
+    const el = document.createElementNS(SVG_NS, spec.tag);
+    for (const [key, value] of Object.entries(spec)) if (key !== 'tag') el.setAttribute(key, value);
+    svg.appendChild(el);
+  }
+  if (!icon) button.insertBefore(svg, button.firstChild);
+}
+
 // Copy the native control so the new button gets the Panel's own styling, then relabel it.
 function cloneAsFromUrl(source, onClick) {
   const clone = source.cloneNode(true);
@@ -65,6 +98,7 @@ function cloneAsFromUrl(source, onClick) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeValue.trim() === 'New file') { node.nodeValue = 'From URL'; break; }
   }
+  replaceIconWithDownload(clone);
   clone.addEventListener('click', (event) => { event.preventDefault(); onClick(); });
   return clone;
 }
