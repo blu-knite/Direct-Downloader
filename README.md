@@ -13,7 +13,13 @@ Open-source Pterodactyl Panel v2 extension that adds a **From URL** action to th
 
 ## Important behavior
 
-The native Wings pull endpoint returns an accepted response (204) and does not expose byte-level transfer progress. Direct Downloader therefore displays **Accepted** or **Failed** request status, not a fabricated percentage or a claim that the transfer has completed. History is stored in the current browser's `localStorage`; it is not synchronized between browsers or users. A successful retry means the request was accepted again, not that the file is verified on disk.
+Requests use `use_header`, so the saved filename comes from the server's `Content-Disposition` header when it sends one. A custom filename is sent only for a single URL.
+
+By default, **Wait for each download to finish** is on. Wings then returns only after the file is saved (**Downloaded**) or with an error (**Failed**, with Wings' message). Very large files can take longer than your proxy's timeout; if that happens, turn the option off to queue downloads in the background, which shows **Accepted** instead. Wings doesn't report byte-level progress, so no percentages are shown.
+
+History is stored in the current browser's `localStorage`; it is not synchronized between browsers or users. A successful retry means the request succeeded again, not that the file is verified on disk.
+
+The **From URL** button is placed after **New file** in the native toolbar row by copying that control. If the Panel's toolbar markup changes and the row can't be found, the button falls back to a plain button under the toolbar.
 
 ## Security
 
